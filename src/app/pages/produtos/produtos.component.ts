@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Produto, ProdutoAuditoria, ProdutoInput } from '../../models/produto';
 import { ProdutoService } from '../../services/produto.service';
@@ -18,7 +19,7 @@ import { extractApiErrorMessage } from '../../shared/api-error';
       <div class="content-grid">
         @if (canManageProducts) {
         <article class="form-card">
-          <div class="card-title">Cadastrar produto</div>
+          <div class="card-title">{{ editingId != null ? 'Editar produto' : 'Cadastrar produto' }}</div>
 
           <form (ngSubmit)="submit()" class="produto-form">
             <label>
@@ -40,8 +41,8 @@ import { extractApiErrorMessage } from '../../shared/api-error';
 
             <div class="fields-row">
               <label>
-                <span>Estoque inicial *</span>
-                <input name="estoqueAtual" type="number" min="0" [(ngModel)]="model.estoqueAtual" />
+                <span>{{ editingId != null ? 'Estoque atual' : 'Estoque inicial *' }}</span>
+                <input name="estoqueAtual" type="number" min="0" [(ngModel)]="model.estoqueAtual" [disabled]="editingId != null" />
               </label>
 
               <label>
@@ -50,7 +51,10 @@ import { extractApiErrorMessage } from '../../shared/api-error';
               </label>
             </div>
 
-            <button type="submit" [disabled]="saving">{{ saving ? 'Salvando...' : 'Cadastrar produto' }}</button>
+            <button type="submit" [disabled]="saving">{{ saving ? 'Salvando...' : editingId != null ? 'Atualizar produto' : 'Cadastrar produto' }}</button>
+            @if (editingId != null) {
+              <button type="button" (click)="cancelEdit()">Cancelar edição</button>
+            }
 
             @if (errorMessage) {
               <p class="form-error">{{ errorMessage }}</p>
@@ -96,6 +100,7 @@ import { extractApiErrorMessage } from '../../shared/api-error';
                     <button type="button" class="audit-toggle" (click)="toggleAuditoria(produto)">
                       {{ isAuditoriaAberta(produto) ? 'Ocultar auditoria' : 'Ver histórico' }}
                     </button>
+                    <button type="button" class="audit-toggle" (click)="editProduto(produto)">Editar</button>
                   </div>
 
                   <div class="produto-stock">
@@ -133,6 +138,9 @@ import { extractApiErrorMessage } from '../../shared/api-error';
                 }
               }
             </div>
+            @if (errorMessage) {
+              <p class="form-error">{{ errorMessage }}</p>
+            }
           </section>
         </div>
       }
@@ -189,13 +197,15 @@ export class ProdutosComponent implements OnInit {
   saving = false;
   errorMessage = '';
   successMessage = '';
+  editingId: number | null = null;
   private readonly auditoriaByProdutoId = new Map<number, ProdutoAuditoria[]>();
   private readonly auditoriaLoadingByProdutoId = new Set<number>();
   private readonly auditoriaAbertas = new Set<number>();
 
   constructor(
     private readonly produtoService: ProdutoService,
-    private readonly cdr: ChangeDetectorRef
+    private readonly cdr: ChangeDetectorRef,
+    private readonly destroyRef: DestroyRef
   ) {}
 
   get canManageProducts(): boolean {
@@ -203,11 +213,16 @@ export class ProdutosComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.produtoService.produtos$.subscribe((items) => {
+    this.produtoService.produtos$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((items) => {
       this.produtos = items;
       this.cdr.markForCheck();
     });
-    this.produtoService.loadAll().subscribe();
+    this.produtoService.loadAll().subscribe({
+      error: (error) => {
+        this.errorMessage = extractApiErrorMessage(error, 'Não foi possível carregar os produtos.');
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   submit() {
@@ -218,13 +233,28 @@ export class ProdutosComponent implements OnInit {
       this.errorMessage = 'Preencha nome, código do produto e código de série.';
       return;
     }
+    if (!Number.isSafeInteger(this.model.estoqueAtual) || this.model.estoqueAtual < 0 ||
+        !Number.isSafeInteger(this.model.estoqueMinimo) || (this.model.estoqueMinimo ?? -1) < 0) {
+      this.errorMessage = 'Informe valores inteiros não negativos para estoque e estoque mínimo.';
+      return;
+    }
 
     this.saving = true;
-    this.produtoService.create(this.model).subscribe({
+    const editing = this.editingId != null;
+    const operation = this.editingId != null
+      ? this.produtoService.update(this.editingId, {
+          nome: this.model.nome,
+          codigoProduto: this.model.codigoProduto,
+          codigoSerie: this.model.codigoSerie,
+          estoqueMinimo: this.model.estoqueMinimo
+        })
+      : this.produtoService.create(this.model);
+    operation.subscribe({
       next: () => {
         this.saving = false;
-        this.successMessage = 'Produto cadastrado com sucesso.';
+        this.successMessage = editing ? 'Produto atualizado com sucesso.' : 'Produto cadastrado com sucesso.';
         this.model = this.createEmptyModel();
+        this.editingId = null;
         this.cdr.markForCheck();
       },
       error: (error) => {
@@ -233,6 +263,21 @@ export class ProdutosComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  editProduto(produto: Produto) {
+    if (produto.id == null) return;
+    this.editingId = produto.id;
+    this.model = { nome: produto.nome, codigoProduto: produto.codigoProduto, codigoSerie: produto.codigoSerie, estoqueAtual: produto.estoqueAtual, estoqueMinimo: produto.estoqueMinimo ?? 5 };
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.closeProdutosModal();
+  }
+
+  cancelEdit() {
+    this.editingId = null;
+    this.model = this.createEmptyModel();
+    this.errorMessage = '';
   }
 
   ajustarEstoque(produto: Produto, delta: number) {

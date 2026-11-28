@@ -51,7 +51,7 @@ interface NovoPacienteFormErrors {
             <div class="fields-row two-columns">
               <label>
                 <span>Nome completo *</span>
-                <input name="nome" [(ngModel)]="model.nome" (input)="onNomeInput()" [class.input-error]="errors.nome" placeholder="Nome do paciente" />
+                <input name="nome" [ngModel]="model.nome" (ngModelChange)="onNomeInput($event)" [class.input-error]="errors.nome" placeholder="Nome do paciente" />
               </label>
 
               <label>
@@ -71,12 +71,12 @@ interface NovoPacienteFormErrors {
             <div class="fields-row three-columns">
               <label>
                 <span>CPF *</span>
-                <input name="cpf" [(ngModel)]="model.cpf" (input)="onCpfInput(cpfInput.value)" [class.input-error]="errors.cpf" placeholder="000.000.000-00" maxlength="14" #cpfInput />
+                <input name="cpf" [ngModel]="model.cpf" (ngModelChange)="onCpfInput($event)" [class.input-error]="errors.cpf" placeholder="000.000.000-00" maxlength="14" />
               </label>
 
               <label>
                 <span>E-mail</span>
-                <input name="email" [(ngModel)]="model.email" placeholder="nome@dominio.com" />
+                <input name="email" [(ngModel)]="model.email" placeholder="nome@example.invalid" />
               </label>
 
               <label>
@@ -101,7 +101,7 @@ interface NovoPacienteFormErrors {
 
             <label>
               <span>Observações</span>
-              <textarea name="observacoes" [(ngModel)]="model.observacoes" (input)="onObservacaoInput()" rows="3" placeholder="Informações adicionais..."></textarea>
+              <textarea name="observacoes" [ngModel]="model.observacoes" (ngModelChange)="onObservacaoInput($event)" rows="3" placeholder="Informações adicionais..."></textarea>
             </label>
           </section>
 
@@ -995,7 +995,12 @@ export class NovoPacienteComponent implements OnInit {
       this.produtos = items;
       this.cdr.markForCheck();
     });
-    this.produtoService.loadAll().subscribe();
+    this.produtoService.loadAll().subscribe({
+      error: (error) => {
+        this.actionError = extractApiErrorMessage(error, 'Não foi possível carregar os produtos.');
+        this.cdr.markForCheck();
+      }
+    });
 
     this.novoPacienteService.registros$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((items) => {
       this.savedDrafts = items.filter((patient) => isDraftPatient(patient));
@@ -1019,12 +1024,16 @@ export class NovoPacienteComponent implements OnInit {
 
       this.pacienteId = id;
       this.isEdit = true;
-      this.novoPacienteService.getById(id).subscribe((paciente) => {
-        this.loadPatientIntoForm(paciente, paciente.statusResultado ?? 'Pendente');
+      this.novoPacienteService.getById(id).subscribe({
+        next: (paciente) => this.loadPatientIntoForm(paciente, paciente.statusResultado ?? 'Pendente'),
+        error: (error) => {
+          this.actionError = extractApiErrorMessage(error, 'Não foi possível carregar o paciente.');
+          this.cdr.markForCheck();
+        }
       });
     });
 
-    this.novoPacienteService.loadAll().subscribe();
+    this.loadPatients();
   }
 
   get filteredDrafts(): NovoPaciente[] {
@@ -1035,16 +1044,16 @@ export class NovoPacienteComponent implements OnInit {
     return this.filterPatients(this.activePatients);
   }
 
-  onNomeInput() {
-    this.model.nome = capitalizeWords(this.model.nome);
+  onNomeInput(value = this.model.nome) {
+    this.model.nome = capitalizeWords(value);
   }
 
   onCpfInput(value: string) {
     this.model.cpf = onlyDigits(value).slice(0, 11);
   }
 
-  onObservacaoInput() {
-    this.model.observacoes = capitalizeFirst(this.model.observacoes);
+  onObservacaoInput(value = this.model.observacoes) {
+    this.model.observacoes = capitalizeFirst(value);
   }
 
   onTelefoneInput(value: string) {
@@ -1160,10 +1169,16 @@ export class NovoPacienteComponent implements OnInit {
     this.errors = {};
     this.actionMessage = '';
     this.actionError = '';
+    if (this.pedidoItens.some((item) => item.produtoId == null || !Number.isSafeInteger(item.quantidade) || item.quantidade < 1)) {
+      this.actionError = 'Preencha ou remova os itens incompletos antes de salvar o rascunho.';
+      return;
+    }
     this.saving = true;
 
     const payload: NovoPacienteInput = {
       ...this.model,
+      itensPedido: this.pedidoItens
+        .filter((item): item is { produtoId: number; quantidade: number } => item.produtoId != null && Number.isSafeInteger(item.quantidade) && item.quantidade > 0),
       statusResultado: 'Rascunho'
     };
 
@@ -1172,11 +1187,13 @@ export class NovoPacienteComponent implements OnInit {
       : this.novoPacienteService.create(payload);
 
     operation.subscribe({
-      next: () => {
+      next: (saved) => {
         this.saving = false;
+        this.pacienteId = saved.id;
+        this.isEdit = saved.id != null;
         this.actionMessage = 'Rascunho salvo com sucesso.';
         this.actionError = '';
-        this.novoPacienteService.loadAll().subscribe();
+        this.loadPatients();
         this.cdr.markForCheck();
       },
       error: (error) => {
@@ -1248,10 +1265,17 @@ export class NovoPacienteComponent implements OnInit {
           this.saving = false;
           this.actionMessage = 'Paciente salvo com sucesso.';
           this.actionError = '';
-          this.novoPacienteService.loadAll().subscribe();
+          this.loadPatients();
+          this.produtoService.loadAll().subscribe({
+            error: (error) => {
+              this.actionError = extractApiErrorMessage(error, 'Paciente salvo, mas não foi possível atualizar os produtos.');
+              this.cdr.markForCheck();
+            }
+          });
           this.estoqueService.refreshAfterPatientChange().subscribe({
-            error: () => {
-              // Keep success flow even if stock sync fails temporarily.
+            error: (error) => {
+              this.actionError = extractApiErrorMessage(error, 'Paciente salvo, mas não foi possível atualizar o estoque.');
+              this.cdr.markForCheck();
             }
           });
           if (!this.isEdit) {
@@ -1305,7 +1329,7 @@ export class NovoPacienteComponent implements OnInit {
       this.errors.pedidoItens = 'Adicione ao menos um produto ao pedido.';
       valid = false;
     } else {
-      const algumIncompleto = this.pedidoItens.some((item) => !item.produtoId || !item.quantidade || item.quantidade < 1);
+      const algumIncompleto = this.pedidoItens.some((item) => !item.produtoId || !Number.isSafeInteger(item.quantidade) || item.quantidade < 1);
       if (algumIncompleto) {
         this.errors.pedidoItens = 'Selecione o produto e a quantidade em todas as linhas do pedido.';
         valid = false;
@@ -1333,6 +1357,15 @@ export class NovoPacienteComponent implements OnInit {
     }
 
     return valid;
+  }
+
+  private loadPatients() {
+    this.novoPacienteService.loadAll().subscribe({
+      error: (error) => {
+        this.actionError = extractApiErrorMessage(error, 'Não foi possível carregar os pacientes.');
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   private focusFirstInvalidField() {
@@ -1376,6 +1409,7 @@ export class NovoPacienteComponent implements OnInit {
   }
 
   private loadPatientIntoForm(patient: NovoPaciente, fallbackStatus: NovoPacienteStatus) {
+    this.pedidoItens = (patient.itensPedido ?? []).map((item) => ({ ...item }));
     this.model = {
       nome: patient.nome,
       cpf: patient.cpf,

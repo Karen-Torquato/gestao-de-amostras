@@ -2,6 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 export function extractApiErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof HttpErrorResponse) {
+    if (error.status === 0 || error.status >= 500) {
+      return fallback;
+    }
     const payload = error.error;
 
     if (typeof payload === 'string' && payload.trim()) {

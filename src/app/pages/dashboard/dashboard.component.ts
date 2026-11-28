@@ -70,6 +70,10 @@ interface WorkflowCard {
         <h1>Dashboard</h1>
       </header>
 
+      @if (loadError) {
+        <p role="alert">{{ loadError }}</p>
+      }
+
       <div class="cards-row">
         @for (card of workflowCards; track card.key) {
           <button
@@ -291,7 +295,8 @@ interface WorkflowCard {
                   </label>
                   <label>
                     <span>Kits</span>
-                    <input name="drawerKits" type="number" [(ngModel)]="drawerModel.quantidadeKits" min="1" />
+                    <input name="drawerKits" type="number" [(ngModel)]="drawerModel.quantidadeKits" disabled />
+                    <small>Altere os itens na página Novo Paciente.</small>
                   </label>
                   <label>
                     <span>Código de rastreio</span>
@@ -1395,6 +1400,7 @@ interface WorkflowCard {
 })
 export class DashboardComponent implements OnInit {
   totalKits = 0;
+  loadError = '';
   products: Produto[] = [];
   lowStockProducts: Produto[] = [];
   patients: NovoPaciente[] = [];
@@ -1459,8 +1465,18 @@ export class DashboardComponent implements OnInit {
       this.cdr.markForCheck();
     });
 
-    this.novoPacienteService.loadAll().subscribe();
-    this.produtoService.loadAll().subscribe();
+    this.novoPacienteService.loadAll().subscribe({
+      error: (error) => {
+        this.loadError = extractApiErrorMessage(error, 'Não foi possível carregar os pacientes.');
+        this.cdr.markForCheck();
+      }
+    });
+    this.produtoService.loadAll().subscribe({
+      error: (error) => {
+        this.loadError = extractApiErrorMessage(error, 'Não foi possível carregar os produtos.');
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   get workflowCards(): WorkflowCard[] {
@@ -1937,7 +1953,6 @@ export class DashboardComponent implements OnInit {
     this.novoPacienteService.update(this.selectedPatient.id, {
       nome: this.drawerModel.nome.trim(),
       telefone: this.drawerModel.telefone,
-      quantidadeKits: this.drawerModel.quantidadeKits,
       codigoRastreio: this.drawerModel.codigoRastreio,
       observacoes: this.drawerModel.observacoes,
       kitEntregueHoje: this.drawerModel.kitEntregueHoje,

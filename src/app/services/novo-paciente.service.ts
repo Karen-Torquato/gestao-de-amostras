@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, EMPTY, catchError, interval, map, startWith, switchMap, tap, throwError } from 'rxjs';
+import { Injectable, OnDestroy } from '@angular/core';
+import { BehaviorSubject, EMPTY, Subscription, catchError, interval, map, startWith, switchMap, tap, throwError } from 'rxjs';
 import { NovoPaciente, NovoPacienteInput } from '../models/novo-paciente';
 
 interface PacientePage {
@@ -21,16 +21,22 @@ type PacientePayload = NovoPaciente & {
 };
 
 @Injectable({ providedIn: 'root' })
-export class NovoPacienteService {
+export class NovoPacienteService implements OnDestroy {
   readonly registros$ = new BehaviorSubject<NovoPaciente[]>([]);
   private readonly autoRefreshMs = 15000;
   private readonly syncChannelName = 'amostras-pacientes-sync';
   private readonly syncOrigin = this.generateSyncOrigin();
   private readonly syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(this.syncChannelName) : undefined;
+  private refreshSubscription?: Subscription;
 
   constructor(private readonly http: HttpClient) {
     this.setupCrossTabSync();
     this.setupAutoRefresh();
+  }
+
+  ngOnDestroy() {
+    this.refreshSubscription?.unsubscribe();
+    this.syncChannel?.close();
   }
 
   loadAll() {
@@ -94,12 +100,15 @@ export class NovoPacienteService {
       return;
     }
 
-    interval(this.autoRefreshMs)
+    this.refreshSubscription = interval(this.autoRefreshMs)
       .pipe(
         startWith(0),
         switchMap(() => this.http
           .get<NovoPaciente[] | PacientePage>('/api/pacientes?page=0&size=100&sort=criadoEm&direction=desc')
-          .pipe(map((response) => this.extractItems(response)), catchError(() => EMPTY)))
+          .pipe(map((response) => this.extractItems(response).map((item) => this.normalizePaciente(item))), catchError(() => {
+            console.warn('Não foi possível atualizar os pacientes em segundo plano.');
+            return EMPTY;
+          })))
       )
       .subscribe((items) => this.registros$.next(items ?? []));
   }
@@ -110,9 +119,7 @@ export class NovoPacienteService {
       .pipe(map((response) => this.extractItems(response)), catchError((error) => throwError(() => error)))
       .subscribe({
         next: (items) => this.registros$.next((items ?? []).map((item) => this.normalizePaciente(item))),
-        error: () => {
-          // Keep current list if a background sync request fails.
-        }
+        error: () => console.warn('Não foi possível sincronizar os pacientes entre abas.')
       });
   }
 

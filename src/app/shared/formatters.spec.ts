@@ -15,7 +15,7 @@ import {
 
 describe('formatters', () => {
   it('extracts digits safely from optional values', () => {
-    expect(onlyDigits('(11) 98765-4321')).toBe('11987654321');
+    expect(onlyDigits('(00) 98765-4321')).toBe('00987654321');
     expect(onlyDigits(undefined)).toBe('');
   });
 
@@ -35,8 +35,8 @@ describe('formatters', () => {
   });
 
   it('formats 10- and 11-digit Brazilian phones and preserves other input', () => {
-    expect(formatPhone('11987654321')).toBe('(11) 98765-4321');
-    expect(formatPhone('1133334444')).toBe('(11) 3333-4444');
+    expect(formatPhone('00987654321')).toBe('(00) 98765-4321');
+    expect(formatPhone('0033334444')).toBe('(00) 3333-4444');
     expect(formatPhone('123')).toBe('123');
   });
 

@@ -5,6 +5,7 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { EstoqueService } from '../../services/estoque.service';
 import { ModalService } from '../../services/modal.service';
 import { EstoqueComponent } from './estoque.component';
+import { ProdutoService } from '../../services/produto.service';
 
 describe('EstoqueComponent', () => {
   function createComponent(confirmation = true) {
@@ -16,8 +17,10 @@ describe('EstoqueComponent', () => {
     };
     const modal = { confirm: vi.fn(() => Promise.resolve(confirmation)) };
     const cdr = { markForCheck: vi.fn() };
+    const products = { produtos$: new BehaviorSubject([]), loadAll: vi.fn(() => of([])) };
     const component = new EstoqueComponent(service as unknown as EstoqueService,
-      cdr as unknown as ChangeDetectorRef, modal as unknown as ModalService);
+      cdr as unknown as ChangeDetectorRef, modal as unknown as ModalService, products as unknown as ProdutoService);
+    component.produtoId = 1;
     return { component, service, modal, cdr };
   }
 
@@ -66,11 +69,11 @@ describe('EstoqueComponent', () => {
     }));
     component.movement = { tipo: 'SAIDA', quantidade: 2, motivo: '  baixa  ' } as never;
     await component.submitMovement({ resetForm } as never);
-    expect(service.movimentar).toHaveBeenCalledWith({ tipo: 'SAIDA', quantidade: 2, motivo: 'baixa' });
+    expect(service.movimentar).toHaveBeenCalledWith({ produtoId: 1, tipo: 'SAIDA', quantidade: 2, motivo: 'baixa' });
     expect(component.totalKits).toBe(8);
     expect(component.saving).toBe(false);
     expect(component.historico.map((item) => item.id)).toEqual([2, 1]);
-    expect(resetForm).toHaveBeenCalledWith({ tipo: 'ENTRADA', quantidade: 1, motivo: '' });
+    expect(resetForm).toHaveBeenCalledWith({ produtoId: null, tipo: 'ENTRADA', quantidade: 1, motivo: '' });
   });
 
   it('shows API errors and releases saving state', async () => {

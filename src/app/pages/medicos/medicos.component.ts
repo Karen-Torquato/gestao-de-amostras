@@ -213,8 +213,18 @@ export class MedicosComponent implements OnInit {
       this.cdr.markForCheck();
     });
 
-    this.adminService.loadMedicos().subscribe();
-    this.produtoService.loadAll().subscribe();
+    this.adminService.loadMedicos().subscribe({
+      error: (error) => {
+        this.medicoError = extractApiErrorMessage(error, 'Não foi possível carregar os médicos.');
+        this.cdr.markForCheck();
+      }
+    });
+    this.produtoService.loadAll().subscribe({
+      error: (error) => {
+        this.medicoError = extractApiErrorMessage(error, 'Não foi possível carregar os produtos.');
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   salvarMedico() {
@@ -280,7 +290,12 @@ export class MedicosComponent implements OnInit {
     if (!medico.id) {
       return;
     }
-    this.adminService.deleteMedico(medico.id).subscribe();
+    this.adminService.deleteMedico(medico.id).subscribe({
+      error: (error) => {
+        this.medicoError = extractApiErrorMessage(error, 'Não foi possível desativar o médico.');
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   reativarMedico(medico: Medico) {
@@ -359,6 +374,12 @@ export class MedicosComponent implements OnInit {
 
   ajustarEstoqueMedico() {
     if (!this.medicoSelecionado?.id || !this.estoqueForm.produtoId) {
+      this.estoqueError = 'Selecione um produto.';
+      return;
+    }
+    if (!Number.isSafeInteger(this.estoqueForm.delta) || this.estoqueForm.delta === 0 ||
+        !Number.isSafeInteger(this.estoqueForm.estoqueMinimo) || this.estoqueForm.estoqueMinimo < 0) {
+      this.estoqueError = 'Informe uma movimentação inteira diferente de zero e um estoque mínimo não negativo.';
       return;
     }
 

@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, DestroyRef } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { ProdutoService } from '../../services/produto.service';
@@ -11,9 +11,10 @@ describe('ProdutosComponent', () => {
     const create = vi.fn(() => of({}));
     const ajustarEstoque = vi.fn(() => of({}));
     const listarAuditoria = vi.fn(() => of([]));
-    const service = { produtos$, loadAll: vi.fn(() => of([])), create, ajustarEstoque, listarAuditoria };
+    const service = { produtos$, loadAll: vi.fn(() => of([])), create, update: vi.fn(() => of({})), ajustarEstoque, listarAuditoria };
     const cdr = { markForCheck: vi.fn() };
-    const component = new ProdutosComponent(service as unknown as ProdutoService, cdr as unknown as ChangeDetectorRef);
+    const destroyRef = { destroyed: false, onDestroy: () => () => undefined } as DestroyRef;
+    const component = new ProdutosComponent(service as unknown as ProdutoService, cdr as unknown as ChangeDetectorRef, destroyRef);
     return { component, service, cdr };
   }
 
@@ -57,7 +58,7 @@ describe('ProdutosComponent', () => {
   it('surfaces API failure and resets saving state', () => {
     const { component, service } = createComponent();
     service.create.mockReturnValue(throwError(() => new Error('Falha')));
-    component.model = { nome: 'Produto', codigoProduto: '03', codigoSerie: 'B' };
+    component.model = { nome: 'Produto', codigoProduto: '03', codigoSerie: 'B', estoqueAtual: 0, estoqueMinimo: 5 };
     component.submit();
     expect(component.saving).toBe(false);
     expect(component.errorMessage).toBe('Falha');
@@ -66,7 +67,7 @@ describe('ProdutosComponent', () => {
   it('shows create and stock-adjustment errors from API', () => {
     const { component, service } = createComponent();
     service.create.mockReturnValue(throwError(() => new Error('Conflito de código')));
-    component.model = { nome: 'Produto', codigoProduto: '03', codigoSerie: 'B' };
+    component.model = { nome: 'Produto', codigoProduto: '03', codigoSerie: 'B', estoqueAtual: 0, estoqueMinimo: 5 };
     component.submit();
     expect(component.errorMessage).toBe('Conflito de código');
     expect(component.saving).toBe(false);
@@ -82,6 +83,18 @@ describe('ProdutosComponent', () => {
     expect(service.loadAll).toHaveBeenCalledOnce();
     expect(component.produtos).toEqual(service.produtos$.value);
     expect(cdr.markForCheck).toHaveBeenCalled();
+  });
+
+  it('edits an existing product and validates stock values', () => {
+    const { component, service } = createComponent();
+    component.editProduto(service.produtos$.value[0]);
+    component.model.estoqueMinimo = -1;
+    component.submit();
+    expect(service.update).not.toHaveBeenCalled();
+    component.model.estoqueMinimo = 2;
+    component.submit();
+    expect(service.update).toHaveBeenCalledWith(1, expect.objectContaining({ estoqueMinimo: 2 }));
+    expect(component.successMessage).toBe('Produto atualizado com sucesso.');
   });
 
   it('opens and closes products modal only when there are items', () => {

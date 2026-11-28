@@ -75,4 +75,16 @@ describe('ProdutoService', () => {
     service.ajustarEstoque(1, -1).subscribe({ error: (error) => adjustError = error });
     expect(adjustError).toBe(failure);
   });
+
+  it('refreshes product stock periodically and stops when destroyed', () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(() => of([{ id: 1, nome: 'Kit', estoqueAtual: 4 }]));
+    const periodic = new ProdutoService({ get: fetch } as unknown as HttpClient);
+    vi.advanceTimersByTime(15000);
+    expect(periodic.produtos$.value[0].estoqueAtual).toBe(4);
+    periodic.ngOnDestroy();
+    vi.advanceTimersByTime(15000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 });

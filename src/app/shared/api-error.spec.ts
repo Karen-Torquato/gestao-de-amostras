@@ -20,5 +20,7 @@ describe('extractApiErrorMessage', () => {
     expect(extractApiErrorMessage(new HttpErrorResponse({ status: 500, error: { trace: 'private' } }), 'Indisponível'))
       .toBe('Indisponível');
     expect(extractApiErrorMessage(null, 'fallback')).toBe('fallback');
+    expect(extractApiErrorMessage(new HttpErrorResponse({ status: 0 }), 'Indisponível')).toBe('Indisponível');
+    expect(extractApiErrorMessage(new HttpErrorResponse({ status: 500, error: 'stack trace' }), 'Indisponível')).toBe('Indisponível');
   });
 });

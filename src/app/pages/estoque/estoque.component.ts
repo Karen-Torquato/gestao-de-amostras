@@ -6,6 +6,8 @@ import { EstoqueService } from '../../services/estoque.service';
 import { MovimentoEstoque } from '../../models/estoque';
 import { extractApiErrorMessage } from '../../shared/api-error';
 import { ModalService } from '../../services/modal.service';
+import { ProdutoService } from '../../services/produto.service';
+import { Produto } from '../../models/produto';
 
 @Component({
   selector: 'app-estoque',
@@ -54,6 +56,16 @@ import { ModalService } from '../../services/modal.service';
             </div>
 
             <label>
+              <span>Produto *</span>
+              <select [(ngModel)]="produtoId" name="produtoId" required>
+                <option [ngValue]="null">Selecione um produto</option>
+                @for (produto of produtos; track produto.id) {
+                  <option [ngValue]="produto.id">{{ produto.nome }} ({{ produto.estoqueAtual }} un.)</option>
+                }
+              </select>
+            </label>
+
+            <label>
               <span>Quantidade *</span>
               <input type="number" [(ngModel)]="movement.quantidade" name="quantidade" min="1" required />
             </label>
@@ -83,6 +95,7 @@ import { ModalService } from '../../services/modal.service';
               <div class="history-item">
                 <div class="history-copy">
                   <strong>{{ item.motivo }}</strong>
+                  <small>{{ item.produtoNome }}</small>
                   <small>{{ formatDate(item.data) }}</small>
                 </div>
                 <span class="history-amount" [class.outgoing]="item.tipo === 'SAIDA'">
@@ -338,6 +351,8 @@ export class EstoqueComponent implements OnInit, OnDestroy {
   totalKits = 0;
   historico: MovimentoEstoque[] = [];
   movement: MovimentoEstoque = { tipo: 'ENTRADA', quantidade: 1, motivo: '' };
+  produtoId: number | null = null;
+  produtos: Produto[] = [];
   movementError = '';
   saving = false;
   private readonly destroyed = new Subject<void>();
@@ -345,10 +360,21 @@ export class EstoqueComponent implements OnInit, OnDestroy {
   constructor(
     private readonly estoqueService: EstoqueService,
     private readonly cdr: ChangeDetectorRef,
-    private readonly modalService: ModalService
+    private readonly modalService: ModalService,
+    private readonly produtoService: ProdutoService
   ) {}
 
   ngOnInit() {
+    this.produtoService.produtos$.pipe(takeUntil(this.destroyed)).subscribe((items) => {
+      this.produtos = items;
+      this.cdr.markForCheck();
+    });
+    this.produtoService.loadAll().subscribe({
+      error: (error) => {
+        this.movementError = extractApiErrorMessage(error, 'Não foi possível carregar os produtos.');
+        this.cdr.markForCheck();
+      }
+    });
     this.estoqueService.totalKits$
       .pipe(takeUntil(this.destroyed))
       .subscribe((value) => {
@@ -367,7 +393,12 @@ export class EstoqueComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       });
 
-    this.estoqueService.loadEstoque().subscribe();
+    this.estoqueService.loadEstoque().subscribe({
+      error: (error) => {
+        this.movementError = extractApiErrorMessage(error, 'Não foi possível carregar o estoque.');
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   ngOnDestroy() {
@@ -385,7 +416,7 @@ export class EstoqueComponent implements OnInit, OnDestroy {
     }
 
     this.movementError = '';
-    if (this.movement.quantidade < 1 || !this.movement.motivo.trim()) {
+    if (!this.produtoId || !Number.isSafeInteger(this.movement.quantidade) || this.movement.quantidade < 1 || !this.movement.motivo.trim()) {
       this.movementError = 'Preencha os campos obrigatórios para continuar.';
       this.cdr.markForCheck();
       return;
@@ -402,7 +433,9 @@ export class EstoqueComponent implements OnInit, OnDestroy {
 
     this.saving = true;
     const payload = {
-      ...this.movement,
+      produtoId: this.produtoId,
+      tipo: this.movement.tipo,
+      quantidade: this.movement.quantidade,
       motivo: this.movement.motivo.trim()
     };
 
@@ -416,7 +449,14 @@ export class EstoqueComponent implements OnInit, OnDestroy {
           return db - da;
         });
         this.movement = { tipo: 'ENTRADA', quantidade: 1, motivo: '' };
-        form.resetForm({ tipo: 'ENTRADA', quantidade: 1, motivo: '' });
+        this.produtoId = null;
+        form.resetForm({ produtoId: null, tipo: 'ENTRADA', quantidade: 1, motivo: '' });
+        this.produtoService.loadAll().subscribe({
+          error: (error) => {
+            this.movementError = extractApiErrorMessage(error, 'Movimentação salva, mas não foi possível atualizar os produtos.');
+            this.cdr.markForCheck();
+          }
+        });
         this.cdr.markForCheck();
       },
       error: (error) => {

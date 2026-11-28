@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, EMPTY, catchError, interval, startWith, switchMap, tap, throwError } from 'rxjs';
+import { Injectable, OnDestroy } from '@angular/core';
+import { BehaviorSubject, EMPTY, Subscription, catchError, interval, startWith, switchMap, tap, throwError } from 'rxjs';
 import { EstoqueSnapshot, MovimentoEstoque } from '../models/estoque';
 
 interface EstoqueSyncEvent {
@@ -10,17 +10,23 @@ interface EstoqueSyncEvent {
 }
 
 @Injectable({ providedIn: 'root' })
-export class EstoqueService {
+export class EstoqueService implements OnDestroy {
   readonly totalKits$ = new BehaviorSubject<number>(0);
   readonly historico$ = new BehaviorSubject<MovimentoEstoque[]>([]);
   private readonly autoRefreshMs = 15000;
   private readonly syncChannelName = 'amostras-estoque-sync';
   private readonly syncOrigin = this.generateSyncOrigin();
   private readonly syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(this.syncChannelName) : undefined;
+  private refreshSubscription?: Subscription;
 
   constructor(private readonly http: HttpClient) {
     this.setupCrossTabSync();
     this.setupAutoRefresh();
+  }
+
+  ngOnDestroy() {
+    this.refreshSubscription?.unsubscribe();
+    this.syncChannel?.close();
   }
 
   loadEstoque() {
@@ -33,7 +39,7 @@ export class EstoqueService {
     );
   }
 
-  movimentar(payload: { tipo: 'ENTRADA' | 'SAIDA'; quantidade: number; motivo: string }) {
+  movimentar(payload: { produtoId: number; tipo: 'ENTRADA' | 'SAIDA'; quantidade: number; motivo: string }) {
     return this.http.post<EstoqueSnapshot>('/api/estoque/movimentar', payload).pipe(
       tap((snapshot) => {
         this.totalKits$.next(snapshot.totalKits);
@@ -76,10 +82,13 @@ export class EstoqueService {
       return;
     }
 
-    interval(this.autoRefreshMs)
+    this.refreshSubscription = interval(this.autoRefreshMs)
       .pipe(
         startWith(0),
-        switchMap(() => this.http.get<EstoqueSnapshot>('/api/estoque').pipe(catchError(() => EMPTY)))
+        switchMap(() => this.http.get<EstoqueSnapshot>('/api/estoque').pipe(catchError(() => {
+          console.warn('Não foi possível atualizar o estoque em segundo plano.');
+          return EMPTY;
+        })))
       )
       .subscribe((snapshot) => {
         this.totalKits$.next(snapshot.totalKits);
@@ -96,9 +105,7 @@ export class EstoqueService {
           this.totalKits$.next(snapshot.totalKits);
           this.historico$.next(snapshot.historico ?? []);
         },
-        error: () => {
-          // Keep current stock snapshot if a background sync request fails.
-        }
+        error: () => console.warn('Não foi possível sincronizar o estoque entre abas.')
       });
   }
 

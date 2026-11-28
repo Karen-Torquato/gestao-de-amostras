@@ -36,12 +36,11 @@ function createComponent(confirmation = true) {
 describe('NovoPacienteComponent', () => {
   it('normalizes patient name, phone and tracking inputs', () => {
     const { component } = createComponent();
-    component.model.nome = '  mARIA da SILVA ';
-    component.onNomeInput();
-    component.onTelefoneInput('(11) 98765-4321');
+    component.onNomeInput('  mARIA da SILVA ');
+    component.onTelefoneInput('(00) 98765-4321');
     component.onRastreioInput('aa123456789br');
     expect(component.model.nome).toBe('Maria Da Silva');
-    expect(component.model.telefone).toBe('11987654321');
+    expect(component.model.telefone).toBe('00987654321');
     expect(component.model.codigoRastreio).toBe('AA123456789BR');
     component.model.observacoes = '  coleta ESPECIAL ';
     component.onObservacaoInput();
@@ -125,9 +124,9 @@ describe('NovoPacienteComponent', () => {
     const { component } = createComponent();
     component.savedDrafts = [{ id: 1, nome: 'Rascunho Ana', statusResultado: 'Rascunho' }];
     component.activePatients = [
-      { id: 2, nome: 'Bruno', telefone: '11999990000', statusResultado: 'Pendente' },
-      { id: 3, nome: 'Carla Souza', telefone: '11888880000', atualizadoEm: '2026-09-21', statusResultado: 'Pendente' },
-      { id: 4, nome: 'Carla Lima', telefone: '11777770000', atualizadoEm: '2026-09-22', statusResultado: 'Pendente' }
+      { id: 2, nome: 'Bruno', telefone: '00000000000', statusResultado: 'Pendente' },
+      { id: 3, nome: 'Carla Souza', telefone: '00888880000', atualizadoEm: '2026-09-21', statusResultado: 'Pendente' },
+      { id: 4, nome: 'Carla Lima', telefone: '00777770000', atualizadoEm: '2026-09-22', statusResultado: 'Pendente' }
     ];
     component.patientsSearch = 'carla';
     expect(component.filteredPatients.map((patient) => patient.id)).toEqual([4, 3]);
@@ -167,7 +166,7 @@ describe('NovoPacienteComponent', () => {
   it('saves valid active patient only after confirmation', async () => {
     const { component, patientService, modal, stockService } = createComponent();
     component.model = {
-      nome: '  Ana  ', cpf: '529.982.247-25', telefone: '11999990000',
+      nome: '  Ana  ', cpf: '000.000.000-00', telefone: '00000000000',
       quantidadeKits: 2, kitEntregueHoje: 'sim', statusResultado: 'Pendente', codigoIdentificacao: 'PAC-001'
     };
     component.pedidoItens = [{ produtoId: 3, quantidade: 2 }];
@@ -184,7 +183,7 @@ describe('NovoPacienteComponent', () => {
   it('reports active-save API failures and restores saving state', async () => {
     const { component, patientService } = createComponent();
     patientService.create.mockReturnValue(throwError(() => new Error('Falha ativa')));
-    component.model = { nome: 'Ana', cpf: '529.982.247-25', telefone: '11999990000', quantidadeKits: 1, kitEntregueHoje: 'sim', codigoIdentificacao: 'PAC-002' };
+    component.model = { nome: 'Ana', cpf: '000.000.000-00', telefone: '00000000000', quantidadeKits: 1, kitEntregueHoje: 'sim', codigoIdentificacao: 'PAC-002' };
     component.pedidoItens = [{ produtoId: 2, quantidade: 1 }];
     component.saveActive();
     await Promise.resolve();
@@ -196,7 +195,7 @@ describe('NovoPacienteComponent', () => {
   it('does not save active patient when confirmation is declined', async () => {
     const { component, patientService } = createComponent(false);
     component.model = {
-      nome: 'Ana', cpf: '529.982.247-25', telefone: '11999990000',
+      nome: 'Ana', cpf: '000.000.000-00', telefone: '00000000000',
       quantidadeKits: 1, kitEntregueHoje: 'sim', statusResultado: 'Pendente', codigoIdentificacao: 'PAC-003'
     };
     component.pedidoItens = [{ produtoId: 3, quantidade: 1 }];
@@ -213,10 +212,23 @@ describe('NovoPacienteComponent', () => {
     expect(patientService.create).toHaveBeenCalledWith(expect.objectContaining({ statusResultado: 'Rascunho' }));
     expect(component.actionMessage).toBe('Rascunho salvo com sucesso.');
 
-    component.isEdit = true;
-    component.pacienteId = 5;
     component.saveDraft();
     expect(patientService.update).toHaveBeenCalledWith(5, expect.objectContaining({ statusResultado: 'Rascunho' }));
+  });
+
+  it('restores order items when opening a saved patient', () => {
+    const { component } = createComponent();
+    component.openPatient({ nome: 'Pessoa de teste', itensPedido: [{ produtoId: 7, quantidade: 2 }] });
+    expect(component.pedidoItens).toEqual([{ produtoId: 7, quantidade: 2 }]);
+  });
+
+  it('does not silently discard incomplete order rows from a draft', () => {
+    const { component, patientService } = createComponent();
+    component.model.nome = 'Pessoa de teste';
+    component.pedidoItens = [{ produtoId: null, quantidade: 1 }];
+    component.saveDraft();
+    expect(patientService.create).not.toHaveBeenCalled();
+    expect(component.actionError).toContain('itens incompletos');
   });
 
   it('formats date and exposes status metadata for drafts and active patients', () => {
@@ -239,9 +251,9 @@ describe('NovoPacienteComponent', () => {
   });
 
   it.each([
-    [{ nome: '', cpf: '529.982.247-25', telefone: '11999990000', quantidadeKits: 1, kitEntregueHoje: 'sim', codigoIdentificacao: 'PAC-004' }, 'nome'],
-    [{ nome: 'Ana', cpf: '529.982.247-25', telefone: '123', quantidadeKits: 1, kitEntregueHoje: 'sim', codigoIdentificacao: 'PAC-005' }, 'telefone'],
-    [{ nome: 'Ana', cpf: '529.982.247-25', telefone: '11999990000', quantidadeKits: 1, kitEntregueHoje: '', codigoIdentificacao: 'PAC-006' }, 'kitEntregueHoje']
+    [{ nome: '', cpf: '000.000.000-00', telefone: '00000000000', quantidadeKits: 1, kitEntregueHoje: 'sim', codigoIdentificacao: 'PAC-004' }, 'nome'],
+    [{ nome: 'Ana', cpf: '000.000.000-00', telefone: '123', quantidadeKits: 1, kitEntregueHoje: 'sim', codigoIdentificacao: 'PAC-005' }, 'telefone'],
+    [{ nome: 'Ana', cpf: '000.000.000-00', telefone: '00000000000', quantidadeKits: 1, kitEntregueHoje: '', codigoIdentificacao: 'PAC-006' }, 'kitEntregueHoje']
   ])('marks invalid active patient field %#', async (model, expectedField) => {
     const { component, patientService } = createComponent();
     component.model = model as never;
@@ -253,7 +265,7 @@ describe('NovoPacienteComponent', () => {
 
   it('validates incomplete order rows and invalid tracking code', async () => {
     const { component, patientService } = createComponent();
-    component.model = { nome: 'Ana', cpf: '529.982.247-25', telefone: '11999990000', quantidadeKits: 1, kitEntregueHoje: 'sim', codigoRastreio: 'inválido', codigoIdentificacao: 'PAC-007' };
+    component.model = { nome: 'Ana', cpf: '000.000.000-00', telefone: '00000000000', quantidadeKits: 1, kitEntregueHoje: 'sim', codigoRastreio: 'inválido', codigoIdentificacao: 'PAC-007' };
     component.pedidoItens = [{ produtoId: null, quantidade: 1 }];
     component.saveActive();
     await Promise.resolve();
@@ -264,7 +276,7 @@ describe('NovoPacienteComponent', () => {
 
   it('detects overdue status and edit identity', () => {
     const { component } = createComponent();
-    component.model = { nome: 'Ana', cpf: '529.982.247-25', telefone: '11999990000', quantidadeKits: 1, kitEntregueHoje: 'nao', dataPrevisao: '2020-01-01', codigoIdentificacao: 'PAC-008' };
+    component.model = { nome: 'Ana', cpf: '000.000.000-00', telefone: '00000000000', quantidadeKits: 1, kitEntregueHoje: 'nao', dataPrevisao: '2020-01-01', codigoIdentificacao: 'PAC-008' };
     component.saveActive();
     expect(component.errors.atrasado).toBeDefined();
 
@@ -276,7 +288,7 @@ describe('NovoPacienteComponent', () => {
 
   it('requires an estimate for an undelivered kit and an overdue decision for past estimates', async () => {
     const { component, patientService } = createComponent();
-    component.model = { nome: 'Ana', cpf: '529.982.247-25', telefone: '11999990000', quantidadeKits: 1, kitEntregueHoje: 'nao', codigoIdentificacao: 'PAC-009' };
+    component.model = { nome: 'Ana', cpf: '000.000.000-00', telefone: '00000000000', quantidadeKits: 1, kitEntregueHoje: 'nao', codigoIdentificacao: 'PAC-009' };
     component.pedidoItens = [{ produtoId: 2, quantidade: 1 }];
     component.saveActive();
     await Promise.resolve();
@@ -292,7 +304,7 @@ describe('NovoPacienteComponent', () => {
 
   it('rejects invalid kit quantity independently of other fields', async () => {
     const { component } = createComponent();
-    component.model = { nome: 'Ana', cpf: '529.982.247-25', telefone: '11999990000', quantidadeKits: 0, kitEntregueHoje: 'sim', codigoIdentificacao: 'PAC-010' };
+    component.model = { nome: 'Ana', cpf: '000.000.000-00', telefone: '00000000000', quantidadeKits: 0, kitEntregueHoje: 'sim', codigoIdentificacao: 'PAC-010' };
     component.pedidoItens = [{ produtoId: 2, quantidade: 1 }];
     component.saveActive();
     await Promise.resolve();
@@ -337,7 +349,7 @@ describe('NovoPacienteComponent', () => {
       statusResultado: 'Coleta em processo',
       codigoIdentificacao: '10052026090001'
     }));
-    component.model = { nome: 'Ana', cpf: '529.982.247-25', telefone: '11999990000', quantidadeKits: 1, kitEntregueHoje: 'sim', statusResultado: 'Pendente', codigoIdentificacao: 'PAC-011' };
+    component.model = { nome: 'Ana', cpf: '000.000.000-00', telefone: '00000000000', quantidadeKits: 1, kitEntregueHoje: 'sim', statusResultado: 'Pendente', codigoIdentificacao: 'PAC-011' };
     component.pedidoItens = [{ produtoId: 3, quantidade: 1 }];
 
     component.saveActive();

@@ -282,9 +282,9 @@ describe('DashboardComponent', () => {
       component.onTimelineDateInput(key, '');
       expect(component.isTimelinePending(key)).toBe(true);
     });
-    component.onDrawerPhoneInput('(11) 98765-4321');
+    component.onDrawerPhoneInput('(00) 98765-4321');
     component.onDrawerTrackInput('aa123456789br');
-    expect(component.drawerModel.telefone).toBe('11987654321');
+    expect(component.drawerModel.telefone).toBe('00987654321');
     expect(component.drawerModel.codigoRastreio).toBe('AA123456789BR');
   });
 

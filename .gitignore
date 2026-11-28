@@ -11,6 +11,8 @@
 npm-debug.log
 yarn-error.log
 *.log
+.env
+.env.*
 
 # IDEs and editors
 .idea/
@@ -35,6 +37,8 @@ yarn-error.log
 .sass-cache/
 /connect.lock
 /coverage
+/test-results
+/playwright-report
 .backups/
 /data/*.mv.db
 /libpeerconnection.log

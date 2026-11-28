@@ -1,13 +1,27 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, catchError, tap, throwError } from 'rxjs';
+import { Injectable, OnDestroy } from '@angular/core';
+import { BehaviorSubject, EMPTY, Subscription, catchError, interval, switchMap, tap, throwError } from 'rxjs';
 import { Produto, ProdutoAuditoria, ProdutoInput } from '../models/produto';
 
 @Injectable({ providedIn: 'root' })
-export class ProdutoService {
+export class ProdutoService implements OnDestroy {
   readonly produtos$ = new BehaviorSubject<Produto[]>([]);
+  private readonly refreshSubscription?: Subscription;
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient) {
+    if (typeof window !== 'undefined') {
+      this.refreshSubscription = interval(15000).pipe(
+        switchMap(() => this.loadAll().pipe(catchError(() => {
+          console.warn('Não foi possível atualizar os produtos em segundo plano.');
+          return EMPTY;
+        })))
+      ).subscribe();
+    }
+  }
+
+  ngOnDestroy() {
+    this.refreshSubscription?.unsubscribe();
+  }
 
   loadAll() {
     return this.http.get<Produto[]>('/api/produtos').pipe(

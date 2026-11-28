@@ -42,7 +42,7 @@ describe('EstoqueService', () => {
   it('submits stock movement and publishes returned state', () => {
     const snapshot = { totalKits: 8, historico: [] } as EstoqueSnapshot;
     post.mockReturnValueOnce(of(snapshot));
-    const payload = { tipo: 'SAIDA' as const, quantidade: 2, motivo: 'Paciente' };
+    const payload = { produtoId: 1, tipo: 'SAIDA' as const, quantidade: 2, motivo: 'Paciente' };
     service.movimentar(payload).subscribe();
     expect(post).toHaveBeenCalledWith('/api/estoque/movimentar', payload);
     expect(service.totalKits$.value).toBe(8);
@@ -66,7 +66,7 @@ describe('EstoqueService', () => {
   it('syncs across tabs only for messages from another origin', () => {
     get.mockClear();
     get.mockReturnValue(of({ totalKits: 7, historico: [] }));
-    service.movimentar({ tipo: 'ENTRADA', quantidade: 1, motivo: 'teste' }).subscribe();
+    service.movimentar({ produtoId: 1, tipo: 'ENTRADA', quantidade: 1, motivo: 'teste' }).subscribe();
     const localMessage = TestBroadcastChannel.instance.postMessage.mock.calls[0][0];
     const initialCalls = get.mock.calls.length;
     TestBroadcastChannel.instance.onmessage?.({ data: localMessage } as MessageEvent);
@@ -86,7 +86,7 @@ describe('EstoqueService', () => {
 
     post.mockReturnValueOnce(throwError(() => failure));
     let movementError: unknown;
-    service.movimentar({ tipo: 'ENTRADA', quantidade: 1, motivo: 'x' }).subscribe({ error: (error) => movementError = error });
+    service.movimentar({ produtoId: 1, tipo: 'ENTRADA', quantidade: 1, motivo: 'x' }).subscribe({ error: (error) => movementError = error });
     expect(movementError).toBe(failure);
 
     get.mockReturnValueOnce(throwError(() => failure));
@@ -102,7 +102,7 @@ describe('EstoqueService', () => {
     vi.stubGlobal('BroadcastChannel', undefined);
     const local = new EstoqueService({ get, post } as unknown as HttpClient);
     post.mockReturnValueOnce(of({ totalKits: 2, historico: [] }));
-    expect(() => local.movimentar({ tipo: 'ENTRADA', quantidade: 1, motivo: 'x' }).subscribe()).not.toThrow();
+    expect(() => local.movimentar({ produtoId: 1, tipo: 'ENTRADA', quantidade: 1, motivo: 'x' }).subscribe()).not.toThrow();
 
     class ChannelMock {
       static instance: ChannelMock;
@@ -122,7 +122,7 @@ describe('EstoqueService', () => {
     vi.stubGlobal('window', undefined);
     get.mockClear();
     const serverService = new EstoqueService({ get, post } as unknown as HttpClient);
-    serverService.movimentar({ tipo: 'ENTRADA', quantidade: 1, motivo: 'ssr' }).subscribe();
+    serverService.movimentar({ produtoId: 1, tipo: 'ENTRADA', quantidade: 1, motivo: 'ssr' }).subscribe();
     expect(get).not.toHaveBeenCalled();
     expect(TestBroadcastChannel.instance.postMessage).not.toHaveBeenCalled();
   });
