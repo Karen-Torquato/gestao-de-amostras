@@ -1,0 +1,45 @@
+<div class="app-shell">
+  <header class="app-header">
+    <div class="brand">
+      <strong class="brand-name">Fluxo Amostras</strong>
+      <span class="brand-region">Demonstração</span>
+    </div>
+
+      <nav class="app-nav">
+        <a routerLink="" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          <span class="nav-icon" aria-hidden="true">⌂</span>
+          Dashboard
+        </a>
+        <a routerLink="novo-paciente" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          <span class="nav-icon" aria-hidden="true">✚</span>
+          Novo Paciente
+        </a>
+        <a routerLink="produtos" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          <span class="nav-icon" aria-hidden="true">▤</span>
+          Produtos
+        </a>
+          <a routerLink="medicos" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+            <span class="nav-icon" aria-hidden="true">⚕</span>
+            Médicos
+          </a>
+      </nav>
+  </header>
+
+  <main class="app-content">
+    <p class="demo-notice">Demonstração: use apenas dados fictícios. Os dados são apagados ao reiniciar o servidor.</p>
+    <router-outlet></router-outlet>
+  </main>
+</div>
+
+@if (modalService.confirmState(); as confirmState) {
+  <div class="confirm-overlay" (click)="modalService.cancel()">
+    <section class="confirm-dialog" role="dialog" aria-modal="true" aria-label="Confirmação" (click)="$event.stopPropagation()">
+      <h3>Confirmar ação</h3>
+      <p>{{ confirmState.message }}</p>
+      <div class="confirm-actions">
+        <button type="button" class="secondary" (click)="modalService.cancel()">Cancelar</button>
+        <button type="button" class="primary" (click)="modalService.accept()">Confirmar</button>
+      </div>
+    </section>
+  </div>
+}

@@ -1,0 +1,279 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f6f8fc;
+  color: var(--text);
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.58rem 1.05rem;
+  background: linear-gradient(100deg, rgba(23, 56, 111, 0.94) 0%, rgba(31, 76, 167, 0.88) 58%, rgba(32, 108, 159, 0.84) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 22px rgba(23, 56, 111, 0.12);
+  backdrop-filter: blur(14px);
+  animation: slide-in 420ms ease both;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 220px;
+  padding: 0.15rem 0;
+}
+
+.brand-name {
+  color: white;
+  white-space: nowrap;
+}
+
+.demo-notice {
+  text-align: center;
+  color: #47546b;
+  font-size: 0.8rem;
+}
+
+.brand img {
+  display: block;
+  width: 150px;
+  height: 42px;
+  object-fit: contain;
+  object-position: left center;
+  padding: 0.18rem 0.42rem;
+  border-radius: 0.45rem;
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.brand-region {
+  color: #ffd6dc;
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  padding-left: 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-nav {
+  display: flex;
+  justify-content: center;
+  flex: 1;
+  gap: 0.65rem;
+}
+
+.app-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: rgba(255, 255, 255, 0.92);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.8rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.6rem;
+  transition: transform 0.2s ease, background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.app-nav a:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.app-nav a.active {
+  color: white;
+  background: rgba(88, 197, 232, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(160, 230, 247, 0.26);
+}
+
+.nav-icon {
+  width: 1.15rem;
+  text-align: center;
+  font-size: 1.05rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 2px rgba(4, 23, 56, 0.18));
+}
+
+.app-nav a:nth-child(1) .nav-icon {
+  color: #7dd3fc;
+}
+
+.app-nav a:nth-child(2) .nav-icon {
+  color: #ffb0bd;
+}
+
+.app-nav a:nth-child(3) .nav-icon {
+  color: #86efac;
+}
+
+.app-nav a:nth-child(4) .nav-icon {
+  color: #f5d06b;
+}
+
+.app-nav a.active .nav-icon {
+  color: #b9f1ff;
+}
+
+.operator-chip {
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.operator-label {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.76rem;
+}
+
+.operator-avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: white;
+  background: linear-gradient(135deg, #ef5369, #f58a75);
+}
+
+.logout-button {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  border-radius: 0.55rem;
+  padding: 0.24rem 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.app-content {
+  flex: 1;
+  padding: 0.78rem 0.85rem 1.9rem;
+  position: relative;
+  z-index: 1;
+}
+
+.app-content > * {
+  animation: fade-up 460ms ease both;
+}
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(8, 20, 38, 0.42);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  backdrop-filter: blur(2px);
+}
+
+.confirm-dialog {
+  width: min(460px, 100%);
+  border-radius: 1.15rem;
+  border: 1px solid rgba(20, 81, 184, 0.2);
+  background: white;
+  box-shadow: 0 24px 58px rgba(10, 24, 47, 0.28);
+  padding: 1.25rem;
+}
+
+.confirm-dialog h3 {
+  margin: 0 0 0.65rem;
+  color: var(--text);
+}
+
+.confirm-dialog p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1.15rem;
+}
+
+.confirm-actions button {
+  border: none;
+  border-radius: 0.72rem;
+  padding: 0.65rem 0.95rem;
+  font-weight: 600;
+}
+
+.confirm-actions .secondary {
+  background: #eef3ff;
+  color: #1a4c9e;
+}
+
+.confirm-actions .primary {
+  background: linear-gradient(135deg, #205cc2, #1949a2);
+  color: white;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 720px) {
+  .app-header {
+    padding: 0.85rem 1rem;
+    flex-wrap: wrap;
+  }
+
+  .brand,
+  .operator-chip {
+    min-width: auto;
+  }
+
+  .brand img {
+    width: 136px;
+    height: 38px;
+  }
+
+  .app-nav {
+    width: 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  .app-nav a {
+    white-space: nowrap;
+  }
+}
